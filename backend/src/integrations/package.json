@@ -1,0 +1,13 @@
+{
+  "name": "awai-pricing-integration",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AWAI Pricing Integration Module",
+  "main": "pricingStrategy.ts",
+  "dependencies": {
+    "@prisma/client": "^5.7.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

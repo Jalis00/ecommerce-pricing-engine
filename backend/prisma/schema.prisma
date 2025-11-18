@@ -1,0 +1,111 @@
+// Prisma schema for AWAI E-Commerce Pricing Engine
+// SQLite database (can be migrated to PostgreSQL/MySQL in production)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Product catalog
+model Product {
+  id           String   @id @default(uuid())
+  sku          String   @unique
+  name         String
+  description  String?
+  currentPrice Float
+  minPrice     Float    // Minimum acceptable price
+  maxPrice     Float    // Maximum acceptable price
+  category     String?
+  imageUrl     String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  competitorPrices CompetitorPrice[]
+  priceHistory     PriceHistory[]
+  awaiSuggestions  AwaiSuggestion[]
+
+  @@map("products")
+}
+
+// Competitor stores to monitor
+model Competitor {
+  id        String   @id @default(uuid())
+  name      String
+  url       String   // Base URL for scraping
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  prices CompetitorPrice[]
+
+  @@map("competitors")
+}
+
+// Competitor pricing data (time-series)
+model CompetitorPrice {
+  id           String   @id @default(uuid())
+  productId    String
+  competitorId String
+  price        Float
+  currency     String   @default("USD")
+  inStock      Boolean  @default(true)
+  productUrl   String?  // Specific product page URL
+  scrapedAt    DateTime @default(now())
+
+  // Relations
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  competitor Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+
+  @@index([productId, competitorId])
+  @@index([scrapedAt])
+  @@map("competitor_prices")
+}
+
+// Audit log of all price changes
+model PriceHistory {
+  id        String   @id @default(uuid())
+  productId String
+  oldPrice  Float
+  newPrice  Float
+  reason    String   // e.g., "AWAI_SUGGESTION", "MANUAL", "COMPETITOR_MATCH"
+  changedBy String?  // User ID or "SYSTEM"
+  metadata  String?  // JSON string for additional context
+  changedAt DateTime @default(now())
+
+  // Relations
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([changedAt])
+  @@map("price_history")
+}
+
+// AWAI pricing suggestions
+model AwaiSuggestion {
+  id               String   @id @default(uuid())
+  productId        String
+  suggestedPrice   Float
+  confidence       Float?   // 0.0 - 1.0 confidence score
+  explanation      String   // Why this price was suggested
+  expectedRevenue  Float?
+  expectedProfit   Float?
+  competitorAvg    Float?
+  applied          Boolean  @default(false)
+  appliedAt        DateTime?
+  createdAt        DateTime @default(now())
+
+  // Relations
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([applied])
+  @@index([createdAt])
+  @@map("awai_suggestions")
+}
